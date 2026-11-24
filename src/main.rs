@@ -1,38 +1,157 @@
-use terminal_size::{ terminal_size, Width, Height};
+use std::io;
 
-fn gen_border(w: u16, h: u16, title: &str) -> String {
-    let mut out = String::from("\x1b[H┌");
-    
-    for _ in 2..w - (title.len() as u16) { 
-        out.push('─'); 
-    }
-    out.push('┐')
-    
-    for i in 2..h-2 {
-        let temp = format!("\x1b[{};0f│\x1b[{}G│", i, w);
-        out.push_str(&temp);
-    }
-    
-    let temp = format!("\x1b[{}G┘\x1b[0G└", w);
-    out.push_str(&temp);
-    
-    for _ in 2..w { 
-        out.push('─'); 
-    }
-    
-    return String::from(out);
+use crossterm::event::{self, Event, KeyCode, KeyModifiers, KeyEvent, KeyEventKind};
+use ratatui::{
+    buffer::Buffer,
+    layout::Rect,
+    style::Stylize,
+    symbols::border,
+    text::{Line, Text},
+    widgets::{Block, Paragraph, Widget},
+    DefaultTerminal, Frame,
+};
+
+fn main() -> io::Result<()> {
+    ratatui::run(|terminal| App::default().run(terminal))
 }
 
-fn main() {
-    let size = terminal_size();
-    let Some((Width(w), Height(h))) = size else { //get the terminal height and width
-        println!("error");
-        return; 
+#[derive(Debug, Default)]
+pub struct App {
+    counter: u8,
+    //decrementAmount: u8,
+    //incrementAmount: u8,
+    exit: bool,
+}
+
+impl App {
+
+    /// runs the application's main loop until the user quits
+    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+        while !self.exit {
+            terminal.draw(|frame| self.draw(frame))?;
+            self.handle_events()?;
+        }
+        Ok(())
     }
-    
-    println!("\x1b[2J");
-    println!("{}", gen_border(w, h, "title"));
-    
-    
-            
+
+    fn draw(&self, frame: &mut Frame) {
+        frame.render_widget(self, frame.area());
+    }
+
+    fn handle_events(&mut self) -> io::Result<()> {
+        match event::read()? {
+            Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
+                self.handle_key_event(key_event)
+            }
+            _ => {}
+        };
+        Ok(())
+    }
+
+    fn handle_key_event(&mut self, key_event: KeyEvent) {
+        match key_event.code {
+            KeyCode::Char('q') | KeyCode::Char('Q') => self.exit(),
+            KeyCode::Char('c') if key_event.modifiers.contains(KeyModifiers::CONTROL) => self.exit(),
+            KeyCode::Up | KeyCode::Char('k') => self.incCounter(),
+            KeyCode::Down | KeyCode::Char('j') => self.decCounter(),
+            _ => {}
+        }
+    }
+
+    fn exit(&mut self) {
+        self.exit = true;
+    }
+
+    fn incCounter(&mut self) {
+        if self.counter == 255 {
+            self.counter = 0;
+            return;
+        }
+        self.counter += 1;
+    }
+
+    fn decCounter(&mut self) {
+        if self.counter == 0 {
+            self.counter = 255;
+            return;
+        }
+        self.counter -= 1; 
+    }
+}
+
+impl Widget for &App {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let title = Line::from(" Counter App ".bold());
+        let instructions = Line::from(vec![
+            " Decrement ".into(),
+            "<Left>".blue().bold(),
+            " Increment ".into(),
+            "<Right>".blue().bold(),
+            " Quit ".into(),
+            "<Q> ".blue().bold(),
+        ]);
+        let block = Block::bordered()
+            .title(title.centered())
+            .title_bottom(instructions.centered())
+            .border_set(border::THICK);
+
+        let counter_text = Text::from(vec![Line::from(vec![
+            "Value: ".into(),
+            self.counter.to_string().yellow(),
+        ])]);
+
+        Paragraph::new(counter_text)
+            .centered()
+            .block(block)
+            .render(area, buf);
+    }
+}
+
+
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::style::Style;
+
+    #[test]
+    fn render() {
+        let app = App::default();
+        let mut buf = Buffer::empty(Rect::new(0, 0, 50, 4));
+
+        app.render(buf.area, &mut buf);
+
+        let mut expected = Buffer::with_lines(vec![
+            "┏━━━━━━━━━━━━━━━━━ Counter App ━━━━━━━━━━━━━━━━━━┓",
+            "┃                    Value: 0                    ┃",
+            "┃                                                ┃",
+            "┗━ Decrement <Left> Increment <Right> Quit <Q> ━━┛",
+        ]);
+        let title_style = Style::new().bold();
+        let counter_style = Style::new().yellow();
+        let key_style = Style::new().blue().bold();
+        expected.set_style(Rect::new(18, 0, 13, 1), title_style);
+        expected.set_style(Rect::new(28, 1, 1, 1), counter_style);
+        expected.set_style(Rect::new(13, 3, 6, 1), key_style);
+        expected.set_style(Rect::new(30, 3, 7, 1), key_style);
+        expected.set_style(Rect::new(43, 3, 4, 1), key_style);
+
+        assert_eq!(buf, expected);
+    }
+
+    #[test]
+    fn handle_key_event() {
+        let mut app = App::default();
+        app.handle_key_event(KeyCode::Up.into());
+        assert_eq!(app.counter, 1);
+
+        app.handle_key_event(KeyCode::Down.into());
+        assert_eq!(app.counter, 0);
+
+        let mut app = App::default();
+        app.handle_key_event(KeyCode::Char('q').into());
+        assert!(app.exit);
+    }
 }
