@@ -47,7 +47,19 @@ impl App {
             )
         );
 
-        //let keys_area = 
+        let keypad_border = Block::bordered().border_set(border::THICK);
+        /*let key_one = Paragraph::new("key")
+            .alignment(Alignment::Center)
+        ;*/
+
+        let [ col_0,col_1, col_2, col_3 ] = Layout::horizontal([
+            Constraint::Percentage(25),
+            Constraint::Percentage(25),
+            Constraint::Percentage(25),
+            Constraint::Percentage(25),
+        ]).areas( keypad_border.inner(keypad_area) );
+
+        let collums = [col_0, col_1, col_2, col_3];
 
         let display_paragraph = Paragraph::new(self.display_text.clone())
             .alignment(Alignment::Center)
@@ -57,14 +69,16 @@ impl App {
         );
 
 
-        let keypad_border = Block::bordered().border_set(border::THICK);
-        let key_one = Paragraph::new("key")
-            .alignment(Alignment::Center)
-        ;
-
         frame.render_widget(display_paragraph, display_area);
         frame.render_widget(keypad_border, keypad_area);
-        //frame.render_widget(key_one, )
+        for (i, collum) in collums.iter().enumerate() {
+            let key = Paragraph::new(i.to_string())
+                .block(Block::bordered())
+                .alignment(Alignment::Center);
+
+            frame.render_widget(key, *collum);
+            
+        }
     }
 
 
