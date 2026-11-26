@@ -1,14 +1,15 @@
 use std::io;
-
 use crossterm::event::{self, Event, KeyCode, KeyModifiers, KeyEvent, KeyEventKind};
 use ratatui::{
-    buffer::Buffer,
-    layout::Rect,
-    style::Stylize,
+    //buffer::Buffer,
+    //layout::Rect,
+    //style::Stylize,
     symbols::border,
-    text::{Line, Text},
-    widgets::{Block, Paragraph, Widget},
+    layout::{Constraint, Layout, Alignment},
+    //text::{Line, Text},
+    widgets::{Block, Paragraph}, //, Widget},
     DefaultTerminal, Frame,
+
 };
 
 fn main() -> io::Result<()> {
@@ -17,15 +18,12 @@ fn main() -> io::Result<()> {
 
 #[derive(Debug, Default)]
 pub struct App {
-    counter: u8,
-    //decrementAmount: u8,
-    //incrementAmount: u8,
     exit: bool,
+    display_text: String,
 }
 
 impl App {
 
-    /// runs the application's main loop until the user quits
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         while !self.exit {
             terminal.draw(|frame| self.draw(frame))?;
@@ -34,9 +32,41 @@ impl App {
         Ok(())
     }
 
+
     fn draw(&self, frame: &mut Frame) {
-        frame.render_widget(self, frame.area());
+
+        let [display_area, keypad_area] = Layout::vertical([
+            Constraint::Length(5),
+            Constraint::Fill(1), //Length(10),
+        ])
+        .areas(
+            frame.area()
+            .centered(
+                Constraint::Length(50), //Calculator width 
+                Constraint::Length(15),  //Calculator Height
+            )
+        );
+
+        //let keys_area = 
+
+        let display_paragraph = Paragraph::new(self.display_text.clone())
+            .alignment(Alignment::Center)
+            .block(Block::bordered()
+            .title(" Calculator ")
+            .border_set(border::THICK)
+        );
+
+
+        let keypad_border = Block::bordered().border_set(border::THICK);
+        let key_one = Paragraph::new("key")
+            .alignment(Alignment::Center)
+        ;
+
+        frame.render_widget(display_paragraph, display_area);
+        frame.render_widget(keypad_border, keypad_area);
+        //frame.render_widget(key_one, )
     }
+
 
     fn handle_events(&mut self) -> io::Result<()> {
         match event::read()? {
@@ -50,10 +80,17 @@ impl App {
 
     fn handle_key_event(&mut self, key_event: KeyEvent) {
         match key_event.code {
-            KeyCode::Char('q') | KeyCode::Char('Q') => self.exit(),
-            KeyCode::Char('c') if key_event.modifiers.contains(KeyModifiers::CONTROL) => self.exit(),
-            KeyCode::Up | KeyCode::Char('k') => self.incCounter(),
-            KeyCode::Down | KeyCode::Char('j') => self.decCounter(),
+            KeyCode::Char('q') 
+                | KeyCode::Char('Q') => self.exit(),
+            KeyCode::Char('c') 
+                if key_event.modifiers.contains(KeyModifiers::CONTROL) 
+                    => self.exit(),
+            KeyCode::Char('a') => {
+                self.display_text = String::from("hello");
+            },
+            KeyCode::Char('d') => {
+                self.display_text = String::from("");
+            },
             _ => {}
         }
     }
@@ -61,57 +98,9 @@ impl App {
     fn exit(&mut self) {
         self.exit = true;
     }
-
-    fn incCounter(&mut self) {
-        if self.counter == 255 {
-            self.counter = 0;
-            return;
-        }
-        self.counter += 1;
-    }
-
-    fn decCounter(&mut self) {
-        if self.counter == 0 {
-            self.counter = 255;
-            return;
-        }
-        self.counter -= 1; 
-    }
 }
 
-impl Widget for &App {
-    fn render(self, area: Rect, buf: &mut Buffer) {
-        let title = Line::from(" Counter App ".bold());
-        let instructions = Line::from(vec![
-            " Decrement ".into(),
-            "<Left>".blue().bold(),
-            " Increment ".into(),
-            "<Right>".blue().bold(),
-            " Quit ".into(),
-            "<Q> ".blue().bold(),
-        ]);
-        let block = Block::bordered()
-            .title(title.centered())
-            .title_bottom(instructions.centered())
-            .border_set(border::THICK);
-
-        let counter_text = Text::from(vec![Line::from(vec![
-            "Value: ".into(),
-            self.counter.to_string().yellow(),
-        ])]);
-
-        Paragraph::new(counter_text)
-            .centered()
-            .block(block)
-            .render(area, buf);
-    }
-}
-
-
-
-
-
-#[cfg(test)]
+/*#[cfg(test)]
 mod tests {
     use super::*;
     use ratatui::style::Style;
@@ -125,15 +114,16 @@ mod tests {
 
         let mut expected = Buffer::with_lines(vec![
             "┏━━━━━━━━━━━━━━━━━ Counter App ━━━━━━━━━━━━━━━━━━┓",
-            "┃                    Value: 0                    ┃",
-            "┃                                                ┃",
+            "┃                 Counter One: 0                 ┃",
+            "┃                 Counter Two: 0                 ┃",
             "┗━ Decrement <Left> Increment <Right> Quit <Q> ━━┛",
         ]);
         let title_style = Style::new().bold();
         let counter_style = Style::new().yellow();
         let key_style = Style::new().blue().bold();
         expected.set_style(Rect::new(18, 0, 13, 1), title_style);
-        expected.set_style(Rect::new(28, 1, 1, 1), counter_style);
+        //expected.set_style(Rect::new(32, 1, 1, 1), counter_style);
+        //expected.set_style(Rect::new(32, 2, 1, 1), counter_style);
         expected.set_style(Rect::new(13, 3, 6, 1), key_style);
         expected.set_style(Rect::new(30, 3, 7, 1), key_style);
         expected.set_style(Rect::new(43, 3, 4, 1), key_style);
@@ -145,13 +135,13 @@ mod tests {
     fn handle_key_event() {
         let mut app = App::default();
         app.handle_key_event(KeyCode::Up.into());
-        assert_eq!(app.counter, 1);
+        assert_eq!(app.counter_one, 1);
 
         app.handle_key_event(KeyCode::Down.into());
-        assert_eq!(app.counter, 0);
+        assert_eq!(app.counter_one, 0);
 
         let mut app = App::default();
         app.handle_key_event(KeyCode::Char('q').into());
         assert!(app.exit);
     }
-}
+}*/
