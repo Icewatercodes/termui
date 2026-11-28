@@ -33,6 +33,19 @@ impl App {
     }
 
 
+    const KEYS: [[&str; 4]; 4] = [
+        ["7", "8", "9", "_"],
+        ["4", "5", "6", "*"],
+        ["1", "2", "3", "-"],
+        ["_", "0", ",", "+"],
+    ];
+    /*const KEYS: [&str; 4*4] = [
+        "7", "8", "9", "_",
+        "4", "5", "6", "*",
+        "1", "2", "3", "-",
+        "_", "0", ",", "+",
+    ];*/
+
     fn draw(&self, frame: &mut Frame) {
 
         let [display_area, keypad_area] = Layout::vertical([
@@ -43,23 +56,20 @@ impl App {
             frame.area()
             .centered(
                 Constraint::Length(50), //Calculator width 
-                Constraint::Length(15),  //Calculator Height
+                Constraint::Length(19),  //Calculator Height
             )
         );
 
         let keypad_border = Block::bordered().border_set(border::THICK);
-        /*let key_one = Paragraph::new("key")
-            .alignment(Alignment::Center)
-        ;*/
 
-        let [ col_0,col_1, col_2, col_3 ] = Layout::horizontal([
+        let [ collum_0,collum_1, collum_2, collum_3 ] = Layout::horizontal([
             Constraint::Percentage(25),
             Constraint::Percentage(25),
             Constraint::Percentage(25),
             Constraint::Percentage(25),
         ]).areas( keypad_border.inner(keypad_area) );
 
-        let collums = [col_0, col_1, col_2, col_3];
+        let collums = [collum_0, collum_1, collum_2, collum_3];
 
         let display_paragraph = Paragraph::new(self.display_text.clone())
             .alignment(Alignment::Center)
@@ -69,16 +79,43 @@ impl App {
         );
 
 
+
         frame.render_widget(display_paragraph, display_area);
         frame.render_widget(keypad_border, keypad_area);
+        //DEBUG: print!("\x1b[H rendered display and keypad border");
+
+        let mut debug_index = 1;
+        
         for (i, collum) in collums.iter().enumerate() {
+            let [ row_0, row_1, row_2, row_3 ] = Layout::vertical([
+                Constraint::Percentage(25),
+                Constraint::Percentage(25),
+                Constraint::Percentage(25),
+                Constraint::Percentage(25),
+            ]).areas( *collum );
+
+            let rows = [ row_0, row_1, row_2, row_3];
+
+            for j in 0..4 {
+                frame.render_widget(
+                    Paragraph::new(App::KEYS[j][i].to_string())
+                    .alignment(Alignment::Center)
+                    .block(Block::bordered())
+                    , rows[j]);
+                //DEBUG: println!("\x1b[{};1H rendered key: {},{}, index: {}       ", debug_index, i, j, App::KEYS[j][i]);
+                //DEBUG: debug_index += 1;
+            }
+
+        }
+            
+        /*for (i, collum) in collums.iter().enumerate() {
             let key = Paragraph::new(i.to_string())
                 .block(Block::bordered())
                 .alignment(Alignment::Center);
 
             frame.render_widget(key, *collum);
             
-        }
+        }*/
     }
 
 
