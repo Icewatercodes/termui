@@ -33,11 +33,11 @@ impl App {
     }
 
 
-    const KEYS: [[&str; 4]; 4] = [
+    const KEYS: [[char; 4]; 4] = [
         ['7', '8', '9', '/'],
         ['4', '5', '6', '*'],
         ['1', '2', '3', '-'],
-        ['_', '0', ',', '+'],
+        ['C', '0', ',', '+'],
     ];
 
     fn draw(&self, frame: &mut Frame) {
@@ -68,7 +68,7 @@ impl App {
         let display_paragraph = Paragraph::new(self.display_text.clone())
             .alignment(Alignment::Right)
             .block(Block::bordered()
-            .title(' Calculator ')
+            .title(" Calculator ")
             .border_set(border::THICK)
         );
 
@@ -90,14 +90,12 @@ impl App {
 
             let rows = [ row_0, row_1, row_2, row_3];
 
-            for j in 0..4 {
+            for (j, _) in App::KEYS[i].iter().enumerate() {
                 frame.render_widget(
                     Paragraph::new(App::KEYS[j][i].to_string())
                     .alignment(Alignment::Center)
                     .block(Block::bordered())
                     , rows[j]);
-                //DEBUG: println!('\x1b[{};1H rendered key: {},{}, index: {}       ', debug_index, i, j, App::KEYS[j][i]);
-                //DEBUG: debug_index += 1;
             }
 
         }
@@ -107,14 +105,14 @@ impl App {
     fn handle_events(&mut self) -> io::Result<()> {
         match event::read()? {
             Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
-                self.handle_key_event(key_event)
+                self.handle_key_event(key_event)?;
             }
             _ => {}
         };
         Ok(())
     }
 
-    fn handle_key_event(&mut self, key_event: KeyEvent) {
+    fn handle_key_event(&mut self, key_event: KeyEvent) -> io::Result<()> {
         match key_event.code {
             KeyCode::Char('q') 
                 | KeyCode::Char('Q') => self.exit(),
@@ -122,21 +120,27 @@ impl App {
                 if key_event.modifiers.contains(KeyModifiers::CONTROL) 
                     => self.exit(),
             KeyCode::Char('a') => {
-                self.display_text = String::from('20\n+\n2');
+                self.display_text = String::from("19\n+\n2");
             },
             KeyCode::Char('d') => {
-                self.display_text = String::from('');
+                self.display_text = String::from("");
             },
-            _ => self.handle_key(key_event),
+            //_ => self.handle_keypad_keys(key_event),
+            _ => {}
+
         }
+        Ok(())
     }
 
-    fn handle_key(&mut self, key_event: KeyEvent) {
-        for key_row in App::KEYS {
-            for key in key_row {
-                
+    fn _handle_keypad_keys(&mut self, key_event: KeyEvent) -> io::Result<()> {
+        for key in App::KEYS.iter().flatten() {
+            if key_event.code == KeyCode::Char(*key) {
+                //match key_event.code {
+                    
+                //}
             }
         }
+        Ok(())
     }
 
     fn exit(&mut self) {
