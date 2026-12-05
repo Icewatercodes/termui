@@ -40,6 +40,8 @@ impl App {
         ['C', '0', ',', '+'],
     ];
 
+    const OPERATORS: [char; 4] = ['+', '-', '*', '/'];
+
     const KEYPAD_WIDTH: u16  = App::KEYPAD_KEYS[0].len() as u16;
     const KEYPAD_HEIGHT: u16 = App::KEYPAD_KEYS.len() as u16;
 
@@ -87,7 +89,7 @@ impl App {
                 frame.render_widget(
                     Paragraph::new(App::KEYPAD_KEYS[j][i].to_string())
                     .alignment(Alignment::Center)
-                    .block(Block::bordered()), 
+                    .block(Block::bordered()),
                     rows[j]
                 );
             }
@@ -99,8 +101,10 @@ impl App {
     fn handle_events(&mut self) -> io::Result<()> {
         match event::read()? {
             Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
-                self.handle_key_event(key_event)?;
+                self.handle_key_event(key_event)?; 
+                //self.show_key_press(key_event)?;
             }
+            //Event::Key(key_event) if key_event.kind == KeyEventKind::Release => self.show_key_release(key_event)?,
             _ => {}
         };
         Ok(())
@@ -108,33 +112,49 @@ impl App {
 
     fn handle_key_event(&mut self, key_event: KeyEvent) -> io::Result<()> {
         match key_event.code {
-            KeyCode::Char('q') 
-                | KeyCode::Char('Q') => self.exit(),
-            KeyCode::Char('c') 
-                if key_event.modifiers.contains(KeyModifiers::CONTROL) 
-                    => self.exit(),
+            KeyCode::Char('q') | KeyCode::Char('Q') => self.exit(),
+            KeyCode::Char('c') if key_event.modifiers.contains(KeyModifiers::CONTROL) => self.exit(),
+
             KeyCode::Char('a') => {
                 self.display_text = String::from("19\n+\n2");
             },
             KeyCode::Char('d') => {
                 self.display_text = String::from("");
             },
-            KeyCode::Char(c) if App::KEYPAD_KEYS.as_flattened().contains(&c) => {
-                self.handle_keypad_keys(key_event)?;
-            },
+            KeyCode::Char(c) if App::KEYPAD_KEYS.as_flattened().contains(&c) => 
+                self.handle_keypad_keys(&c),
             _ => {},
 
         }
         Ok(())
     }
 
-    fn handle_keypad_keys(&mut self, _key_event: KeyEvent) -> io::Result<()> {
+    //let mut calculatoions = vec![];
 
-       Ok(())
+    fn handle_keypad_keys(&mut self, key: &char) {
+        if key == &'c' {
+            self.clear();
+            return;
+         }
+
+        if App::OPERATORS.contains(key) { //&& App::calculatoions[App::calculatoions.len()] {
+            return;
+        }
+
+        self.display_text = key.to_string();
+    }
+
+    fn clear(&mut self) {
+        self.display_text = String::from("");
+        //App::calculatoions = [];
     }
 
     fn exit(&mut self) {
         self.exit = true;
     }
+    
+    //fn show_key_release(&mut self, key_event: KeyEvent) {
+
+    // }
 }
 
