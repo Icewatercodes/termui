@@ -21,14 +21,15 @@ pub struct App {
     exit: bool,
     display_text: String,
     calculatoions: Vec<Token>,
-    //current_number_buffer: Vec<char>,
-    temp_char: char,
-    temp_char_2: char,
+    current_number_buffer: Vec<char>,
+    last_number: f64,
+    current_operator: Token,
 }
 
 impl App {
 
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+        self.calculatoions = vec![Token::Num(30.0), Token::Minus, Token::Num(20.0)];
         while !self.exit {
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
@@ -70,22 +71,8 @@ impl App {
             App::KEYPAD_WIDTH as usize]
         ).areas( keypad_border.inner(keypad_area) );
 
-        let mut last_operator: Token = Token::Plus;
-        let mut _last_number: f64 = 0 as f64;
-        let mut first_number: f64 = 0 as f64;
-
-        if self.calculatoions.len() != 0 && self.calculatoions.len() == 1{
-            if let Some(Token::Num(number)) = self.calculatoions.last() {
-                first_number = *number;
-            }
-        } else if self.calculatoions.len() >= 2 {
-            if !matches!(self.calculatoions.last(), Some(Token::Num(_))) {
-                last_operator = self.calculatoions.last().cloned().unwrap_or(Token::Plus);
-
-            }
-        }
-
-        let last_operator_char = match last_operator {
+        
+        let last_operator_char = match self.current_operator {
             Token::Plus => '+',
             Token::Minus => '-',
             Token::Multiply => '*',
@@ -93,7 +80,9 @@ impl App {
             _ => ' '
         };
 
-        let display = format!("{}\n{}\n{}", first_number, last_operator_char, 1);
+        
+
+        let display = format!("{}\n{}\n{}", self.current_number_buffer.iter().cloned().collect::<String>(), last_operator_char, self.last_number);
 
         let display_paragraph = Paragraph::new(display)
             .alignment(Alignment::Right)
@@ -115,12 +104,7 @@ impl App {
             ).areas(*colum);
 
             for (j, _) in App::KEYPAD_KEYS[i].iter().enumerate() {
-                let key_char: char;
-                if App::KEYPAD_KEYS[j][i] == 'C' {
-                    key_char = self.temp_char_2;
-                } else {
-                    key_char = App::KEYPAD_KEYS[j][i];
-                }
+                let key_char = App::KEYPAD_KEYS[j][i];
                 frame.render_widget(
                     Paragraph::new(key_char.to_string())
                     .alignment(Alignment::Center)
@@ -150,7 +134,7 @@ impl App {
             KeyCode::Char('q') | KeyCode::Char('Q') => self.exit(),
             KeyCode::Char('c') if key_event.modifiers.contains(KeyModifiers::CONTROL) => self.exit(),
             KeyCode::Char(c) if App::KEYPAD_KEYS.as_flattened().contains(&c) => 
-                self.handle_keypad_keys(c),
+                self.handle_keypad_keys(c, key_event),
             _ => {},
 
         }
@@ -158,29 +142,18 @@ impl App {
     }
 
 
-    fn handle_keypad_keys(&mut self, key: char) {
-        self.calculatoions = vec![Token::Num(30.0), Token::Minus, Token::Num(20.0)];
+    fn handle_keypad_keys(&mut self, key: char, key_event: KeyEvent) {
         if key == 'c' {
             self.clear();
             return;
          }
 
         if App::OPERATORS.contains(&key) {
-            if matches!(self.calculatoions.last(), Some(Token::Num(_))) || self.calculatoions.len() != 0 { return; }
-            //self.calculatoions.push(self.char_buffer_to_float(self.current_number_buffer));
-            self.calculatoions.push(Token::Num((self.temp_char as i32) as f64));
-            match key {
-                '+' => self.calculatoions.push(Token::Plus),
-                '-' => self.calculatoions.push(Token::Minus),
-                '*' => self.calculatoions.push(Token::Multiply),
-                '/' => self.calculatoions.push(Token::Divide),
-                _ =>  {}
-            }
+
             return;
         }
-        self.temp_char = key;
-        println!("{:?}", self.calculatoions);
-        //self.current_number_buffer.push(*key);
+        println!("\x1b[H{}", key);
+        self.current_number_buffer.push(key);
     }
 
     fn clear(&mut self) {
@@ -194,11 +167,13 @@ impl App {
 
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 enum Token {
     Num(f64),
     Plus,
     Minus,
     Multiply,
     Divide,
+    #[default] 
+    None
 }
